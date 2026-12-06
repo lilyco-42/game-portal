@@ -95,24 +95,24 @@ export default function App() {
   if (activeGame === "senren") {
     return (
       <div className="flex h-dvh flex-col bg-black">
-        <div className="flex items-center justify-between border-b border-white/10 bg-[#0f1320] px-4 py-2 text-xs text-white">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#0f1320] px-3 py-2 text-xs text-white">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setActiveGame("lobby")}
-              className="rounded-lg bg-white/10 px-3 py-1 font-semibold hover:bg-white/20"
+              className="shrink-0 whitespace-nowrap rounded-lg bg-white/10 px-2.5 py-1 font-semibold hover:bg-white/20"
             >
-              ← 返回游戏大厅
+              ← 大厅
             </button>
-            <span className="font-bold">千恋＊万花 · yuzu-wasm 运行时</span>
+            <span className="truncate font-bold">千恋＊万花 · yuzu-wasm</span>
           </div>
           <a
             href="/yuzu/index.html"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-sky-300 hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sky-300 hover:underline"
           >
-            全屏独立窗口 <ExternalLink className="h-3 w-3" />
+            全屏 <ExternalLink className="h-3 w-3" />
           </a>
         </div>
         <iframe
