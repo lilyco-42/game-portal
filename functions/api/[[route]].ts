@@ -161,7 +161,10 @@ async function serveYuzuBlob(
       const index = await getSenrenIndex(c.env.GAME_ASSETS);
       const entry =
         lookupBlob(index, kind, name, path) ||
-        (kind === "scn" ? lookupBlob(index, "file", name, path) : null);
+        (kind === "scn" ? lookupBlob(index, "file", name, path) : null) ||
+        (kind === "img" && name.toLowerCase() === "data.xp3"
+          ? lookupBlob(index, "img", "evimage1080.xp3", path)
+          : null);
       if (!entry) return c.text("not found", 404);
       const obj = await c.env.GAME_ASSETS.get(`senren/${entry.b}`);
       if (!obj) return c.text("blob missing", 404);
@@ -179,8 +182,34 @@ async function serveYuzuBlob(
 app.get("/archives/:name/scn", (c) => serveYuzuBlob(c, "scn"));
 app.get("/archives/:name/img", (c) => serveYuzuBlob(c, "img"));
 app.get("/archives/:name/file", (c) => serveYuzuBlob(c, "file"));
-app.get("/cg", (c) => c.json({ items: [] }));
-app.get("/media", (c) => c.json({ items: [] }));
+app.get("/cg", (c) =>
+  withEdgeCache(
+    "/api/cg",
+    { seconds: 3600, staleSeconds: 86400 },
+    async () => {
+      const index = await getSenrenIndex(c.env.GAME_ASSETS);
+      const groups: {
+        id: string;
+        thumb: string;
+        variants: { name: string; archive: string; storage: string }[];
+      }[] = [];
+      for (const k of Object.keys(index).sort()) {
+        if (!k.startsWith("img:evimage1080.xp3:")) continue;
+        const storage = k.slice("img:evimage1080.xp3:".length);
+        const base = storage.split("/").pop() || storage;
+        const id = base.replace(/\.[^.]+$/, "").toUpperCase();
+        groups.push({
+          id,
+          thumb: base,
+          variants: [{ name: id, archive: "evimage1080.xp3", storage }],
+        });
+      }
+      return c.json({ groups });
+    },
+    deferOf(c),
+  ),
+);
+app.get("/media", (c) => c.json({ files: [] }));
 
 // --- BLACK SOULS Database & Static Assets ---
 app.get("/blacksouls/db", (c) =>
