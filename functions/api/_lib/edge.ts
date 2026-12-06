@@ -5,10 +5,10 @@ export interface EdgeCachePolicy {
   immutable?: boolean;
 }
 
-const CACHE_ORIGIN = "https://cutout.internal";
+const CACHE_ORIGIN = "https://game.internal";
 
 const cacheKeyOf = (pathWithQuery: string): Request =>
-  new Request(`${CACHE_ORIGIN}/edge${pathWithQuery}`);
+  new Request(`${CACHE_ORIGIN}/edge-v2${pathWithQuery}`);
 
 const isCacheable = (res: Response): boolean =>
   res.status === 200 &&
