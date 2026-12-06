@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.95rem;
+  --background: oklch(0.985 0.004 255);
+  --foreground: oklch(0.19 0.02 260);
+  --card: oklch(1 0 0);
+  --card-elevated: oklch(0.97 0.006 258);
+  --primary: oklch(0.55 0.19 258);
+  --primary-foreground: oklch(0.99 0.005 250);
+  --secondary: oklch(0.955 0.008 260);
+  --muted-foreground: oklch(0.5 0.015 260);
+  --border: oklch(0.9 0.008 260);
+  --success: oklch(0.58 0.16 155);
+  --rose: oklch(0.6 0.21 15);
+  --amber: oklch(0.72 0.16 78);
+}
+
+.dark {
+  --background: oklch(0.135 0.014 265);
+  --foreground: oklch(0.95 0.006 260);
+  --card: oklch(0.185 0.016 265);
+  --card-elevated: oklch(0.225 0.018 265);
+  --primary: oklch(0.66 0.17 256);
+  --primary-foreground: oklch(0.14 0.02 265);
+  --secondary: oklch(0.24 0.016 265);
+  --muted-foreground: oklch(0.69 0.014 262);
+  --border: oklch(0.29 0.018 265);
+  --success: oklch(0.72 0.16 155);
+  --rose: oklch(0.68 0.2 15);
+  --amber: oklch(0.78 0.15 78);
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow-x: hidden;
+}
+
+/* Direct-face 3D Flip Card (zero preserve-3d hit-test bugs, scoped will-change) */
+.flip-scene {
+  position: relative;
+  perspective: 1200px;
+}
+
+.flip-face,
+.flip-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-scene:hover .flip-face,
+.flip-scene:hover .flip-back,
+.flip-scene.is-flipped .flip-face,
+.flip-scene.is-flipped .flip-back {
+  will-change: transform;
+}
+
+.flip-face {
+  position: relative;
+  transform: none;
+  z-index: 2;
+}
+
+.flip-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(-180deg);
+  z-index: 1;
+}
+
+.flip-scene.is-flipped .flip-face {
+  transform: rotateY(180deg);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.flip-scene.is-flipped .flip-back {
+  transform: none;
+  z-index: 2;
+  pointer-events: auto;
+}
+
+.pass-card-shell {
+  background: linear-gradient(145deg, var(--card) 0%, var(--card-elevated) 100%);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 32px -16px rgba(0, 0, 0, 0.55);
+}

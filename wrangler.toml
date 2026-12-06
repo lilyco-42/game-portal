@@ -1,0 +1,13 @@
+name = "lilyco-game"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "dist"
+
+[[r2_buckets]]
+binding = "GAME_ASSETS"
+bucket_name = "lilyco-game-assets"
+
+# Shared Lilyco / Moji unified Supabase Postgres auth via Cloudflare Hyperdrive
+[[hyperdrive]]
+binding = "MOJI_SOCIAL_HYPERDRIVE"
+id = "fc8bd3c8e5094108942363e896ba25ae"

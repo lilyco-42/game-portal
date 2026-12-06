@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="yuzu-web —— 柚子社剧本浏览器播放器(XP3 解包 → 剧本解析 → 播放)">
+  <title>yuzu-web · 剧本播放器</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand-emblem" aria-hidden="true"></span>
+    <h1>yuzu-web <span class="brand-sub">WASM·VN</span></h1>
+    <span class="version" id="engine-version" aria-live="polite">加载中…</span>
+    <span class="spacer"></span>
+    <label class="btn btn-open" for="file-input" title="选择本地的 .xp3 归档,在浏览器内解包并播放" data-i18n="open" data-i18n-title="open_t">
+      打开 .xp3 文件
+    </label>
+    <input type="file" id="file-input" accept=".xp3" hidden>
+  </header>
+
+  <!-- 热更新提示横幅(资源版本变更时出现) -->
+  <div class="update-banner" id="update-banner" hidden></div>
+
+  <main class="layout">
+    <!-- 标题屏(原作流程:Logo → 标题 → 开始游戏) -->
+    <div class="title-screen" id="title-screen">
+      <h2 class="title-logo">千恋万花</h2>
+      <p class="title-sub" data-i18n="sub">WASM 引擎 · 完全复刻</p>
+      <div class="title-menu">
+        <button id="title-newgame" class="btn btn-primary" data-i18n="newgame">开始游戏</button>
+        <button id="title-chart" class="btn" data-i18n="chart">场景图</button>
+        <button id="title-extra" class="btn" data-i18n="extra">Extra(后日谈)</button>
+        <button id="title-gallery" class="btn" data-i18n="gallery">CG 鉴赏</button>
+        <button id="title-movies" class="btn" data-i18n="movies">影片鉴赏</button>
+        <button id="title-music" class="btn" data-i18n="music">音乐鉴赏</button>
+        <button id="title-scene" class="btn" data-i18n="scene">场景回想</button>
+      </div>
+    </div>
+    <!-- 舞台:背景 + 对话框 -->
+    <section class="stage" id="stage" aria-label="游戏舞台" data-i18n-aria="stage_aria">
+      <img id="background" alt="背景" hidden>
+      <img id="character" alt="角色" hidden>
+      <div class="stage-empty" id="stage-empty" data-i18n="loading">加载演示数据…</div>
+      <div class="controls" id="controls">
+        <button id="ctl-auto" class="btn btn-small" title="自动播放" data-i18n="auto" data-i18n-title="auto_t">自动</button>
+        <button id="ctl-skip" class="btn btn-small" title="快进(不停留台词)" data-i18n="skip" data-i18n-title="skip_t">跳过</button>
+        <button id="ctl-backlog" class="btn btn-small" title="查看对话历史" data-i18n="backlog" data-i18n-title="backlog_t">回看</button>
+        <button id="ctl-save" class="btn btn-small" title="保存进度" data-i18n="save" data-i18n-title="save_t">存档</button>
+        <button id="ctl-load" class="btn btn-small" title="读取存档" data-i18n="load" data-i18n-title="load_t">读档</button>
+        <button id="ctl-title" class="btn btn-small" title="回到标题" data-i18n="title" data-i18n-title="title_t">标题</button>
+      </div>
+      <div class="dialogue-box" id="dialogue-box" hidden>
+        <div class="speaker" id="speaker"><span id="voice-ind" hidden>🔊</span></div>
+        <div class="dialogue-text" id="dialogue-text"></div>
+        <div id="choices"></div>
+        <div class="hint" id="hint" data-i18n="hintAdvance">点击舞台 / 空格 推进</div>
+      </div>
+      <!-- 装饰:舞台四角支架(明日方舟式硬件边框) -->
+      <span class="gfx-corner tl" aria-hidden="true"></span>
+      <span class="gfx-corner tr" aria-hidden="true"></span>
+      <span class="gfx-corner bl" aria-hidden="true"></span>
+      <span class="gfx-corner br" aria-hidden="true"></span>
+      <span class="stage-strip" aria-hidden="true">yuzu·engine / RUNTIME</span>
+      <audio id="voice" preload="none"></audio>
+      <audio id="bgm" loop hidden></audio>
+    </section>
+
+    <!-- 侧栏:场景 / 解包 / 日志 -->
+    <aside class="panel">
+      <section class="card">
+        <h2><span data-i18n="h_chapter">场景图</span> <span class="badge" data-i18n="badge_flow">原作流程</span></h2>
+        <div class="row">
+          <select id="chapter-select" aria-label="选择章节/路线" data-i18n-aria="chapter_aria"></select>
+        </div>
+        <p class="meta" id="chapter-info"></p>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="h_scene">场景</h2>
+        <div class="row">
+          <select id="scene-select" aria-label="选择场景" data-i18n-aria="scene_aria"></select>
+          <button id="play-btn" class="btn btn-primary" data-i18n="play">▶ 播放</button>
+        </div>
+        <p class="meta" id="scene-info"></p>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="h_settings">设置</h2>
+        <label class="setting"><span data-i18n="set_lang">语言</span>
+          <select id="set-lang">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="setting"><span data-i18n="set_bgm">BGM 音量</span>
+          <input type="range" id="set-bgm" min="0" max="100" value="80">
+        </label>
+        <label class="setting"><span data-i18n="set_voice">语音音量</span>
+          <input type="range" id="set-voice" min="0" max="100" value="100">
+        </label>
+        <label class="setting"><span data-i18n="set_speed">自动间隔</span>
+          <select id="set-speed">
+            <option value="0.5" data-i18n="speed_fast">快</option>
+            <option value="0.8" data-i18n="speed_normal">普通</option>
+            <option value="1.2" selected data-i18n="speed_slow">慢</option>
+          </select>
+        </label>
+        <p class="meta" data-i18n="settings_persist">设置自动保存到本地</p>
+        <button id="set-reset" class="btn btn-small" data-i18n="reset">重置设置为默认</button>
+      </section>
+
+      <section class="card">
+        <h2><span data-i18n="h_archive">解包(XP3)</span> <span class="badge" data-i18n="badge_backend">后端懒加载</span></h2>
+        <div class="row">
+          <select id="archive-select" aria-label="选择归档" data-i18n-aria="archive_aria"><option value="" data-i18n="placeholder">— 选择归档 —</option></select>
+        </div>
+        <div class="row">
+          <input type="search" id="archive-filter" placeholder="搜索文件…" aria-label="搜索归档内文件">
+        </div>
+        <p class="meta" id="xp3-summary"></p>
+        <p class="meta" id="cache-stats"></p>
+        <ul class="xp3-list" id="xp3-files"></ul>
+      </section>
+
+      <section class="card">
+        <h2><span data-i18n="h_gallery">鉴赏</span> <span class="badge" data-i18n="badge_extra">原作 Extra</span></h2>
+        <div class="row">
+          <button id="panel-gallery" class="btn btn-small" data-i18n="gallery">CG 鉴赏</button>
+          <button id="panel-movies" class="btn btn-small" data-i18n="movies">影片鉴赏</button>
+          <button id="panel-music" class="btn btn-small" data-i18n="music">音乐鉴赏</button>
+          <button id="panel-scene" class="btn btn-small" data-i18n="scene">场景回想</button>
+        </div>
+        <p class="meta" data-i18n="gallery_hint">CG 差分 / OP・ED 影片</p>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="h_log">引擎日志</h2>
+        <pre class="log" id="log"></pre>
+      </section>
+    </aside>
+  </main>
+
+  <!-- 回看历史(对话记录) -->
+  <div class="modal" id="backlog-modal" hidden>
+    <div class="modal-box">
+      <h2 data-i18n="backlog_title">对话历史</h2>
+      <p class="meta" id="backlog-cap"></p>
+      <div class="backlog-list" id="backlog-list"></div>
+      <div class="modal-actions">
+        <button id="backlog-close" class="btn" data-i18n="close">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 存档 / 读档 -->
+  <div class="modal" id="save-modal" hidden>
+    <div class="modal-box">
+      <h2 id="save-title">存档</h2>
+      <div class="save-slots" id="save-slots"></div>
+      <div class="modal-actions">
+        <button id="save-close" class="btn" data-i18n="close">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CG / 影片鉴赏（对齐原作 Extra） -->
+  <div class="modal" id="gallery-modal" hidden>
+    <div class="modal-box gallery-box">
+      <div class="gallery-head">
+        <h2 id="gallery-title" data-i18n="gallery_title">CG 鉴赏</h2>
+        <div class="gallery-tabs">
+          <button id="gallery-tab-cg" class="btn btn-small active" data-i18n="gallery_cg">CG</button>
+          <button id="gallery-tab-movie" class="btn btn-small" data-i18n="gallery_movies">影片</button>
+          <button id="gallery-tab-music" class="btn btn-small" data-i18n="gallery_music">音乐</button>
+          <button id="gallery-tab-scene" class="btn btn-small" data-i18n="gallery_scene">场景回想</button>
+        </div>
+        <span class="spacer"></span>
+        <button id="gallery-close" class="btn btn-small" data-i18n="close">关闭</button>
+      </div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+      <div id="gallery-pager" class="gallery-pager" hidden>
+        <button id="gallery-page-prev" class="btn btn-small" data-i18n="prev_page">上一页</button>
+        <span id="gallery-page-info" class="meta"></span>
+        <button id="gallery-page-next" class="btn btn-small" data-i18n="next_page">下一页</button>
+      </div>
+      <div id="gallery-viewer" class="gallery-viewer" hidden>
+        <img id="gallery-image" alt="CG" hidden>
+        <video id="gallery-video" controls playsinline preload="metadata" hidden></video>
+        <audio id="gallery-audio" controls preload="none" hidden></audio>
+        <div class="gallery-nav">
+          <button id="gallery-back" class="btn btn-small" data-i18n="back_list">返回列表</button>
+          <button id="gallery-bgm" class="btn btn-small" data-i18n="bgm_toggle">BGM</button>
+          <button id="gallery-prev" class="btn btn-small" data-i18n="prev">上一张</button>
+          <span id="gallery-cap" class="meta"></span>
+          <button id="gallery-next" class="btn btn-small" data-i18n="next">下一张</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import("./main.js?v=" + Date.now());
+  </script>
+</body>
+</html>
