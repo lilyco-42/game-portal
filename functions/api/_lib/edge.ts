@@ -8,7 +8,7 @@ export interface EdgeCachePolicy {
 const CACHE_ORIGIN = "https://game.internal";
 
 const cacheKeyOf = (pathWithQuery: string): Request =>
-  new Request(`${CACHE_ORIGIN}/edge-v2${pathWithQuery}`);
+  new Request(`${CACHE_ORIGIN}/edge-v3${pathWithQuery}`);
 
 const isCacheable = (res: Response): boolean =>
   res.status === 200 &&

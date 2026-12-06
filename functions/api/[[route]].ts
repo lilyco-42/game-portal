@@ -152,14 +152,21 @@ async function serveYuzuBlob(
 ): Promise<Response> {
   const name = c.req.param("name");
   const path = c.req.query("path") || "";
+  const layer = (c.req.query("layer") || "").trim().toLowerCase();
   if (!name || !path || name.includes("..")) return c.text("bad request", 400);
-  const cacheKey = `/api/archives/${encodeURIComponent(name)}/${kind}?path=${encodeURIComponent(path.toLowerCase())}`;
+  const cacheKey = `/api/archives/${encodeURIComponent(name)}/${kind}?path=${encodeURIComponent(path.toLowerCase())}${layer ? `&layer=${encodeURIComponent(layer)}` : ""}`;
   return withEdgeCache(
     cacheKey,
     { seconds: 31536000, immutable: true },
     async () => {
       const index = await getSenrenIndex(c.env.GAME_ASSETS);
+      const cleanPath = path.replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase();
+      const layerEntry =
+        kind === "img" && layer
+          ? index[`img:${name.toLowerCase()}:${cleanPath}:${layer}`] ?? null
+          : null;
       const entry =
+        layerEntry ||
         lookupBlob(index, kind, name, path) ||
         (kind === "scn" ? lookupBlob(index, "file", name, path) : null) ||
         (kind === "img" && name.toLowerCase() === "data.xp3"
@@ -187,24 +194,13 @@ app.get("/cg", (c) =>
     "/api/cg",
     { seconds: 3600, staleSeconds: 86400 },
     async () => {
-      const index = await getSenrenIndex(c.env.GAME_ASSETS);
-      const groups: {
-        id: string;
-        thumb: string;
-        variants: { name: string; archive: string; storage: string }[];
-      }[] = [];
-      for (const k of Object.keys(index).sort()) {
-        if (!k.startsWith("img:evimage1080.xp3:")) continue;
-        const storage = k.slice("img:evimage1080.xp3:".length);
-        const base = storage.split("/").pop() || storage;
-        const id = base.replace(/\.[^.]+$/, "").toUpperCase();
-        groups.push({
-          id,
-          thumb: base,
-          variants: [{ name: id, archive: "evimage1080.xp3", storage }],
+      const obj = await c.env.GAME_ASSETS.get("senren/meta/cg.json");
+      if (obj) {
+        return new Response(obj.body, {
+          headers: { "Content-Type": "application/json; charset=utf-8" },
         });
       }
-      return c.json({ groups });
+      return c.json({ groups: [] });
     },
     deferOf(c),
   ),
